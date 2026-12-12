@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aerotab-data"
+version = "0.1.0"
+description = "AeroTab aeronautical data SDK, REST API and MCP tools"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.28,<1", "pydantic>=2.10,<3"]
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1"]
+mcp = ["mcp>=1.20,<2"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[project.urls]
+Homepage = "https://aerotab.ru/"
+Repository = "https://github.com/iNiKe/aerotab-ai"
+Issues = "https://github.com/iNiKe/aerotab-ai/issues"
+
+[project.scripts]
+aerotab = "aerotab.cli:main"
+aerotab-api = "aerotab.api:main"
+aerotab-mcp = "aerotab.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aerotab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "PYI034"]

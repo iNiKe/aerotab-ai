@@ -1,0 +1,4 @@
+interface:
+  display_name: "AeroTab Data"
+  short_description: "Aerodromes, navigation releases and AIRAC changes"
+  default_prompt: "Use $aerotab-data to compare AIP airway A333 between AIRAC 2612 and 2613."

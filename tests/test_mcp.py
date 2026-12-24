@@ -1,0 +1,233 @@
+import asyncio
+import json
+from datetime import date
+
+import httpx
+import pytest
+from mcp.client import Client
+
+from aerotab import airports, mcp_server, navdata
+from aerotab.airac import cycle_id, cycle_period
+from aerotab.client import AeroTabClient
+
+DAY = date(2026, 12, 24)
+OLD = "aip-enr3-2612-" + "a" * 24 + ".json"
+NEW = "aip-enr3-2613-" + "b" * 24 + ".json"
+SNAP = "ourairports-" + "d" * 24 + ".json"
+
+
+def src(name, versioning="airac", capabilities=("airway",)):
+    return {"name": name, "access": "public", "versioning": versioning, "coverage": name,
+            "journal": "/updates/", "capabilities": list(capabilities)}  # fmt: skip
+
+
+def segment(lower, frm="IVADA", to="DINOM"):
+    return {
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": [[135.1, 48.5], [136.2, 48.8]]},
+        "properties": {"kind": "airway", "ident": "A333", "section": "ENR3.1.1",
+                       "from": frm, "to": to, "lower": lower, "upper": "FL265"},
+    }  # fmt: skip
+
+
+def airport(ident, typ, lon, lat):
+    return {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [lon, lat]},
+        "properties": {
+            "kind": "airport",
+            "ident": ident,
+            "icao": ident,
+            "name": ident,
+            "type": typ,
+        },
+    }
+
+
+EDITION_2612 = {"source": "Garmin", "source_id": "garmin", "cycle": "2612", "status": "archived",
+                "valid_from": "2026-11-26", "valid_to": "2026-12-24"}  # fmt: skip
+ROWS = {
+    OLD: ("aip-enr3", "2612", [segment("FL095")]),
+    NEW: ("aip-enr3", "2613", [segment("FL105")]),
+    SNAP: ("ourairports", None, [
+        airport("UUEE", "large_airport", 37.41, 55.97),
+        airport("UUWW", "large_airport", 37.26, 55.59),
+        airport("UUBW", "medium_airport", 38.15, 55.55),
+    ]),
+}  # fmt: skip
+
+
+def handler(request):
+    params, path = request.url.params, request.url.path
+    if path == "/online/navdata.php" and params["file"] == "manifest.json":
+        rel = [
+            {"source": "aip-enr3", "cycle": "2612", "file": OLD, "count": 1,
+             "effective_from": "2026-11-26", "effective_to": "2026-12-24"},
+            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 1,
+             "effective_from": "2026-12-24", "effective_to": "2027-01-21"},
+            {"source": "ourairports", "cycle": None, "file": SNAP, "count": 3,
+             "snapshot": "2026-12-23"},
+        ]  # fmt: skip
+        sources = {"aip-enr3": src("АИП России · ЦАИ"),
+                   "ourairports": src("OurAirports", "snapshot", ("airport",))}  # fmt: skip
+        return httpx.Response(200, json={"schema": 2, "sources": sources, "releases": rel})
+    if path == "/online/navdata.php" and params["file"] in ROWS:
+        source, cycle, features = ROWS[params["file"]]
+        return httpx.Response(200, json={"type": "FeatureCollection", "source": source,
+                                         "cycle": cycle, "features": features})  # fmt: skip
+    if path == "/airport/search":
+        hits = []
+        if params["q"] == "SVO":
+            hits = [
+                {
+                    "entity": "airport",
+                    "icao": "SAAV",
+                    "iata": "SFN",
+                    "name": "Sauce Viejo",
+                    "type": "medium_airport",
+                    "url": "/airport/saav",
+                    "codes": {"ID": "SVO"},
+                }
+            ]
+        if "еремет" in params["q"] or params["q"] == "SVO":
+            hits += [
+                {"entity": "airport", "icao": "UH61", "name": "ШЕРЕМЕТЬЕВО", "type": "small_airport",
+                 "url": "/airport/uh61", "codes": {"ID": "UH61"}},
+                {"entity": "airport", "icao": "UUEE", "iata": "SVO", "name": "Шереметьево",
+                 "type": "medium_airport", "url": "/airport/uuee",
+                 "codes": {"ICAO": "UUEE", "IATA": "SVO"}},
+            ]  # fmt: skip
+        return httpx.Response(200, json={"results": hits})
+    if path == "/airport/map-card" and params["airport"] == "UUEE":
+        card = {
+            "properties": {"icao": "UUEE", "iata": "SVO", "AirportName": "Шереметьево",
+                           "lat": 55.97, "lon": 37.41, "elevation_ft": 630,
+                           "source_label": "Справочник AeroTab", "catalog_url": "/airport/uuee",
+                           "AIRAC": "2612"},
+            "runways": [{"name": "06C / 24C", "length": 3552, "width": 60}],
+            "communications": [{"comm_type": "APP", "callsign": "MOSCOW", "freq": "118.550"}],
+            "editions": {"runways": [EDITION_2612], "communications": [EDITION_2612]},
+        }  # fmt: skip
+        return httpx.Response(200, json={"error": None, "return": card})
+    return httpx.Response(404)
+
+
+@pytest.fixture
+def server(monkeypatch):
+    client = AeroTabClient(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(mcp_server, "client", client)
+    monkeypatch.setattr(airports, "today", lambda: DAY)
+    monkeypatch.setattr(navdata, "today", lambda: DAY)
+    yield mcp_server.mcp
+    client.close()
+
+
+def call(server, name, args, mode="2026-07-28"):
+    async def run():
+        async with Client(server, mode=mode) as c:
+            return await c.call_tool(name, args)
+
+    result = asyncio.run(run())
+    text = result.content[0].text
+    if result.is_error or not text.startswith("{"):
+        return text, result.is_error
+    return json.loads(text), False
+
+
+def test_airac_cycle_arithmetic():
+    assert cycle_id(date(2026, 12, 23)) == "2612"
+    assert cycle_id(DAY) == "2613"
+    assert cycle_id(date(2026, 1, 22)) == "2601"
+    assert cycle_id(date(2027, 1, 21)) == "2701"
+    assert cycle_period(DAY) == (DAY, date(2027, 1, 21))
+
+
+@pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
+def test_tool_contract_on_both_revisions(server, mode):
+    async def run():
+        async with Client(server, mode=mode) as c:
+            return (await c.list_tools()).tools
+
+    tools = asyncio.run(run())
+    assert len(tools) == 8
+    for tool in tools:
+        assert tool.annotations.read_only_hint and not tool.annotations.destructive_hint
+        assert len(tool.description) >= 200, tool.name
+        assert any("а" <= ch <= "я" for ch in tool.title.lower()), tool.name
+
+
+def test_airport_by_russian_name_names_stale_cycle_first(server):
+    data, error = call(server, "airport_info", {"airport": "Шереметьево"})
+    assert not error
+    first, second = data["summary"].split("\n")[:2]
+    assert first.startswith(
+        "⚠ Устаревшие данные: полосы, частоты (Garmin, цикл 2612, по 23.12.2026)"
+    )
+    assert "2613" in first
+    assert second.startswith("Шереметьево (UUEE, SVO): ВПП — 06C / 24C 3552×60 м")
+    assert "UH61" in data["warnings"][1]
+    assert "не для принятия решений о текущем полёте" in data["notice"]
+    assert data["data"]["elevation_m"] == 192
+    assert data["links"]["карточка"] == "https://aerotab.ru/airport/uuee"
+
+
+def test_iata_code_wins_over_name_match(server):
+    data, _ = call(server, "airport_info", {"airport": "SVO"}, mode="legacy")
+    assert "(UUEE, SVO)" in data["summary"]
+
+
+def test_cyrillic_airway_and_default_comparison(server):
+    info, _ = call(server, "airway_info", {"airway": "А333"})
+    assert info["summary"].startswith(
+        "Трасса A333, АИП ENR 3, цикл 2613: 1 участков: IVADA – DINOM"
+    )
+    assert info["sources"][0]["status"] == "действует"
+    changes, _ = call(server, "airway_changes", {"airway": "А333"})
+    assert not changes["summary"].startswith("⚠"), "the older cycle was chosen on purpose"
+    assert [(n["part"], n["cycle"], n["status"]) for n in changes["sources"]] == [
+        ("исходный цикл", "2612", "устарел"),
+        ("новый цикл", "2613", "действует"),
+    ]
+    assert "2612 → 2613: изменённых участков — 1 (изменено 1)" in changes["summary"]
+    assert changes["data"][0]["fields"]["lower"] == {"before": "FL095", "after": "FL105"}
+    everything, _ = call(server, "airway_changes", {})
+    assert everything["summary"].startswith("АИП ENR 3, циклы 2612 → 2613: изменённых трасс — 1")
+    assert everything["data"] == [
+        {"airway": "A333", "change": "изменена", "segments_before": 1, "segments_after": 1}
+    ]
+
+
+def test_old_cycle_is_named_stale(server):
+    data, _ = call(server, "airway_info", {"airway": "A333", "cycle": "2612"})
+    assert data["summary"].startswith(
+        "⚠ Устаревшие данные: трасса A333 (АИП России · ЦАИ, цикл 2612"
+    )
+
+
+def test_nearby_sorted_by_distance(server):
+    data, _ = call(server, "airports_near", {"place": "SVO", "radius_km": 80})
+    assert [row["ident"] for row in data["data"]] == ["UUEE", "UUWW", "UUBW"]
+    assert data["sources"][0]["status"] == "снимок"
+
+
+def test_point_lookup_and_refusals_say_what_to_do(server):
+    point, _ = call(server, "find_navdata", {"query": "IVADA"})
+    assert point["data"]["points"][0] == {
+        "point": "IVADA",
+        "airways": ["A333"],
+        "lat": 48.5,
+        "lon": 135.1,
+    }
+    missing, error = call(server, "airway_info", {"airway": "A33"})
+    assert error and "Трассы A33 нет в АИП ENR 3. Похожие: A333." in missing
+    unknown, error = call(server, "airport_info", {"airport": "ZZZZQ"})
+    assert error and "дайте код ИКАО" in unknown
+
+
+def test_airac_status_and_guide(server):
+    status, _ = call(server, "airac_status", {})
+    assert status["summary"].startswith(
+        "Сейчас действует цикл AIRAC 2613: с 24.12.2026 по 20.01.2027"
+    )
+    text, _ = call(server, "guide", {"topic": "нет такой"})
+    assert "Есть: начало, источники, airac, ограничения, примеры" in text

@@ -72,6 +72,15 @@ class Frequency(BaseModel):
     frequency_mhz: float
 
 
+class SectionEdition(BaseModel):
+    source: str
+    source_id: str | None = None
+    cycle: str | None = None
+    status: str | None = None
+    valid_from: date | None = None
+    valid_to: date | None = None
+
+
 class AirportCard(BaseModel):
     icao: str
     iata: str | None = None
@@ -85,6 +94,7 @@ class AirportCard(BaseModel):
     catalog_url: str
     runways: list[Runway]
     communications: list[Frequency]
+    editions: dict[str, list[SectionEdition]] = Field(default_factory=dict)
 
 
 class Feature(BaseModel):

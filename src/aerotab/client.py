@@ -28,6 +28,7 @@ from .models import (
     Release,
     ReleaseStatus,
     Runway,
+    SectionEdition,
     Source,
     ValueChange,
 )
@@ -271,6 +272,10 @@ class AeroTabClient:
                 catalog_url=self._site_link(p["catalog_url"]),
                 runways=runways,
                 communications=frequencies,
+                editions={
+                    section: [SectionEdition.model_validate(item) for item in items]
+                    for section, items in (card.get("editions") or {}).items()
+                },
             )
         except (KeyError, TypeError, AttributeError, ValidationError) as exc:
             raise _response("AeroTab returned an invalid aerodrome card.") from exc
@@ -340,6 +345,13 @@ class AeroTabClient:
             if len(self._snapshots) > 2:
                 self._snapshots.popitem(last=False)
             return rows
+
+    def release_rows(
+        self, source: str, *, cycle: str | None = None, at: date | None = None
+    ) -> tuple[Source, Release, date, list[dict[str, Any]]]:
+        """Return the selected public release with its raw GeoJSON features."""
+        profile, release, day = self._release(source, cycle, at)
+        return profile, release, day, self._features(release)
 
     def search_features(
         self,

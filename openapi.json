@@ -728,6 +728,16 @@
             },
             "type": "array",
             "title": "Communications"
+          },
+          "editions": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SectionEdition"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Editions"
           }
         },
         "type": "object",
@@ -1337,6 +1347,76 @@
           "name"
         ],
         "title": "Runway"
+      },
+      "SectionEdition": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "cycle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "SectionEdition"
       },
       "Source": {
         "properties": {

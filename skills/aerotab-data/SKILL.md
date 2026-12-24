@@ -9,11 +9,16 @@ Use AeroTab for aeronautical reference queries. Prefer the configured `aerotab` 
 
 | Request | MCP tool |
 | --- | --- |
-| Find an aerodrome by name or an uncertain code | `search_airports`, with `lang=ru` for Russian search results when appropriate |
-| Get coordinates, runways or communications for a confirmed ICAO/local code | `get_airport` |
-| Identify an AIRAC edition or current source coverage | `list_sources` |
-| Find a route segment in AIP ENR 3 or an aerodrome in the OurAirports snapshot | `search_navigation_features` |
-| Compare an AIP airway between two stated cycles | `compare_airway` |
+| Runways, frequencies, coordinates or elevation of an aerodrome (code or name, Russian or English) | `airport_info` |
+| Find an aerodrome by an inexact name or code | `find_airports` |
+| Aerodromes near a place, aerodrome or coordinates | `airports_near` |
+| Segments and flight levels of an AIP ENR 3 airway | `airway_info` |
+| What changed between AIRAC cycles, for one airway or all | `airway_changes` |
+| An ENR 3 point, airway or holding by name | `find_navdata` |
+| The AIRAC cycle in force and published editions | `airac_status` |
+| Help on sources, AIRAC and limitations | `guide` |
+
+Each answer begins with `summary`. If its first line starts with ⚠, say that first: part of the data is from a cycle no longer in force.
 
 Keep the source, AIRAC or snapshot date, and the returned source link in factual answers. Keep field units and distinguish the aerodrome directory's reported AIRAC from the AIRAC of a selected source. For AIP AIRAC validity, use UTC. The start is inclusive and the end is exclusive. For OurAirports, omit cycle and date filters and cite the snapshot date. Garmin returns release metadata through this tool. Open Garmin objects in the [AeroTab Online](https://aerotab.ru/online/?dataset=garmin) session.
 
@@ -24,9 +29,9 @@ For AIP airway changes, use two explicit cycles. Show the segment endpoints and 
 If MCP is unavailable, use the installed `aerotab` command or run it directly from the public repository:
 
 ```bash
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.1.0 aerotab airport UUEE
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.1.0 aerotab features "A333 IVADA" --source aip-enr3 --cycle 2612
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.1.0 aerotab compare-airway A333 2612 2613
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0 aerotab airport UUEE
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0 aerotab features "A333 IVADA" --source aip-enr3 --cycle 2612
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0 aerotab compare-airway A333 2612 2613
 ```
 
 For source schemas, installation and more examples, see the [AeroTab AI repository](https://github.com/iNiKe/aerotab-ai).

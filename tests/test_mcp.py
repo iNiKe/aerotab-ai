@@ -46,10 +46,12 @@ def airport(ident, typ, lon, lat):
 
 EDITION_2612 = {"source": "Garmin", "source_id": "garmin", "cycle": "2612", "status": "archived",
                 "valid_from": "2026-11-26", "valid_to": "2026-12-24"}  # fmt: skip
+POINT_AIRWAYS = [segment("FL095", "IVADA", f"PNT{n}", f"Z{n}") for n in range(7)]
 TWINS = [segment("FL095", "ODEKA", "BIRBO", "B333"), segment("FL095", "ODEKA", "BIRBO", "W333")]
 ROWS = {
-    OLD: ("aip-enr3", "2612", [segment("FL095"), *TWINS]),
-    NEW: ("aip-enr3", "2613", [segment("FL105"), segment(None, "DINOM", "Chelyabinsk/"), *TWINS]),
+    OLD: ("aip-enr3", "2612", [segment("FL095"), *TWINS, *POINT_AIRWAYS]),
+    NEW: ("aip-enr3", "2613", [segment("FL105"), segment(None, "DINOM", "Chelyabinsk/"), *TWINS,
+                               *POINT_AIRWAYS]),
     SNAP: ("ourairports", None, [
         airport("UUEE", "large_airport", 37.41, 55.97),
         airport("UUWW", "large_airport", 37.26, 55.59),
@@ -62,9 +64,9 @@ def handler(request):
     params, path = request.url.params, request.url.path
     if path == "/online/navdata.php" and params["file"] == "manifest.json":
         rel = [
-            {"source": "aip-enr3", "cycle": "2612", "file": OLD, "count": 3,
+            {"source": "aip-enr3", "cycle": "2612", "file": OLD, "count": 10,
              "effective_from": "2026-11-26", "effective_to": "2026-12-24"},
-            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 4,
+            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 11,
              "effective_from": "2026-12-24", "effective_to": "2027-01-21"},
             {"source": "ourairports", "cycle": None, "file": SNAP, "count": 3,
              "snapshot": "2026-12-23"},
@@ -266,7 +268,7 @@ def test_point_lookup_and_refusals_say_what_to_do(server):
     point, _ = call(server, "find_navdata", {"query": "IVADA"})
     assert point["data"]["points"][0] == {
         "point": "IVADA",
-        "airways": ["A333"],
+        "airways": ["A333", "Z0", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6"],
         "lat": 48.5,
         "lon": 135.1,
     }
@@ -331,3 +333,10 @@ def test_twin_found_by_local_code_and_undated_archive_named(server):
     assert data["summary"].startswith(
         "⚠ Данные из архива без даты выпуска: полосы (Архив AeroTab (BRED))"
     )
+
+
+def test_point_summary_lists_every_airway_and_counts_hidden_points(server):
+    data, _ = call(server, "find_navdata", {"query": "IVADA"})
+    assert "IVADA (трассы A333, Z0, Z1, Z2, Z3, Z4, Z5, Z6)" in data["summary"]
+    more, _ = call(server, "find_navdata", {"query": "PNT"})
+    assert "и ещё 2 точек — в data" in more["summary"]

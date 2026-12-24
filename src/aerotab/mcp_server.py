@@ -29,7 +29,7 @@ mcp = MCPServer(
     instructions="Справочник аэронавигационных данных AeroTab. Начните с инструмента guide. "
     "Называйте источник и цикл AIRAC; предупреждение «⚠» передавайте первой фразой.",
     website_url="https://aerotab.ru/",
-    version="0.2.0",
+    version="0.2.1",
 )
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True

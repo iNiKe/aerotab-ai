@@ -21,15 +21,15 @@ The versioned REST gateway and MCP server run in your environment. They read the
 Python 3.11+ and [uv](https://docs.astral.sh/uv/) are sufficient. Installing from GitHub needs no AeroTab API key for the public sources.
 
 ```bash
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0 aerotab catalog
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0 aerotab airport EGLL
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0 aerotab features "A333 IVADA" --source aip-enr3 --cycle 2612
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1 aerotab catalog
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1 aerotab airport EGLL
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1 aerotab features "A333 IVADA" --source aip-enr3 --cycle 2612
 ```
 
 ### Python SDK
 
 ```bash
-uv pip install "aerotab-data @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0"
+uv pip install "aerotab-data @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1"
 ```
 
 ```python
@@ -47,7 +47,7 @@ with AeroTabClient() as client:
 ### REST and OpenAPI
 
 ```bash
-uvx --from 'aerotab-data[api] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0' aerotab-api
+uvx --from 'aerotab-data[api] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1' aerotab-api
 curl -fsS 'http://127.0.0.1:8765/v1/features?source=aip-enr3&q=A333+IVADA&cycle=2612'
 ```
 
@@ -77,7 +77,7 @@ Point an MCP host at the `aerotab-mcp` stdio server, or serve Streamable HTTP wi
   "mcpServers": {
     "aerotab": {
       "command": "uvx",
-      "args": ["--from", "aerotab-data[mcp] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0", "aerotab-mcp"]
+      "args": ["--from", "aerotab-data[mcp] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1", "aerotab-mcp"]
     }
   }
 }
@@ -86,7 +86,7 @@ Point an MCP host at the `aerotab-mcp` stdio server, or serve Streamable HTTP wi
 For Codex, use the equivalent shell command:
 
 ```bash
-codex mcp add aerotab -- uvx --from 'aerotab-data[mcp] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.0' aerotab-mcp
+codex mcp add aerotab -- uvx --from 'aerotab-data[mcp] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.1' aerotab-mcp
 ```
 
 Install the [AeroTab Data skill](skills/aerotab-data/SKILL.md) in your host's skills directory to help an agent choose the correct source and edition. Try asking it to compare AIP airway A333 between AIRAC 2612 and 2613 and show what changed on the IVADA segment.

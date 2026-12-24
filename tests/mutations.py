@@ -52,4 +52,8 @@ M = [
      "test_twin_found_by_local_code_and_undated_archive_named"),
     ("src/aerotab/answers.py", 'and "Архив" in s.source]', 'and False]',
      "test_twin_found_by_local_code_and_undated_archive_named"),
+    ("src/aerotab/navdata.py", "{', '.join(p['airways'])}", "{', '.join(p['airways'][:6])}",
+     "test_point_summary_lists_every_airway_and_counts_hidden_points"),
+    ("src/aerotab/navdata.py", 'if len(points) > 5 else ""', 'if False else ""',
+     "test_point_summary_lists_every_airway_and_counts_hidden_points"),
 ]  # fmt: skip

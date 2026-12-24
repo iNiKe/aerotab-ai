@@ -254,8 +254,9 @@ def find_navdata(client: AeroTabClient, query: str, cycle: str | None, limit: in
         parts.append(
             "точки "
             + "; ".join(
-                f"{p['point']} (трассы {', '.join(p['airways'][:6])})" for p in found_points[:5]
+                f"{p['point']} (трассы {', '.join(p['airways'])})" for p in found_points[:5]
             )
+            + (f" и ещё {len(points) - 5} точек — в data" if len(points) > 5 else "")
         )
     if holdings:
         parts.append(f"зоны ожидания: {len(holdings)}")

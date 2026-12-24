@@ -190,10 +190,22 @@ def test_cyrillic_airway_and_default_comparison(server):
     ]
     assert "2612 → 2613: изменённых участков — 1 (изменено 1)" in changes["summary"]
     assert changes["data"][0]["fields"]["lower"] == {"before": "FL095", "after": "FL105"}
+    assert "органов ОВД, частот и примечаний этот инструмент не видит" in changes["summary"]
+    assert changes["links"]["журнал изменений"] == (
+        "https://aerotab.ru/updates/?cycle=2613&q=A333#airac-results"
+    )
     everything, _ = call(server, "airway_changes", {})
-    assert everything["summary"].startswith("АИП ENR 3, циклы 2612 → 2613: изменённых трасс — 1")
+    assert everything["summary"].startswith(
+        "АИП ENR 3, циклы 2612 → 2613: изменённых трасс — 1, схем ожидания — 0"
+    )
     assert everything["data"] == [
-        {"airway": "A333", "change": "изменена", "segments_before": 1, "segments_after": 1}
+        {
+            "object": "A333",
+            "kind": "трасса",
+            "change": "изменена",
+            "records_before": 1,
+            "records_after": 1,
+        }
     ]
 
 

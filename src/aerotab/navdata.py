@@ -101,14 +101,26 @@ def _pair(client: AeroTabClient, from_cycle: str | None, to_cycle: str | None):
     return from_cycle, to_cycle
 
 
-def _signature(rows: list[dict[str, Any]]) -> dict[str, set[tuple]]:
-    result: dict[str, set[tuple]] = defaultdict(set)
+SCOPE = (
+    "Сравнены эшелоны, длины, навигационная спецификация и геометрия; изменения органов ОВД, "
+    "частот и примечаний этот инструмент не видит — они в журнале изменений по ссылке."
+)
+KINDS = {"airway": "трасса", "holding": "схема ожидания"}
+
+
+def _signature(rows: list[dict[str, Any]]) -> dict[tuple[str, str], set[tuple]]:
+    result: dict[tuple[str, str], set[tuple]] = defaultdict(set)
     for row in rows:
         p = row["properties"]
-        if p.get("kind") == "airway":
-            values = tuple(str(p.get(key)) for key in SEGMENT_FIELDS)
-            result[p["ident"]].add(values + (str(row["geometry"].get("coordinates")),))
+        if p.get("kind") in KINDS:
+            values = tuple(sorted((k, str(v)) for k, v in p.items() if k not in ("kind", "ident")))
+            result[(p["kind"], p["ident"])].add(values + (str(row["geometry"].get("coordinates")),))
     return result
+
+
+def _journal(client: AeroTabClient, journal: str, cycle: str, query: str | None) -> str:
+    params = f"?cycle={cycle}" + (f"&q={query}" if query else "")
+    return client._site_link(journal.rstrip("/") + "/" + params + "#airac-results")
 
 
 def airway_changes(
@@ -123,12 +135,15 @@ def airway_changes(
     _, right, _, after = client.release_rows(AIP, cycle=to_cycle)
     context = [release_note("исходный цикл", profile.name, left, day)]
     sources = [release_note("новый цикл", profile.name, right, day)]
-    links = {"журнал изменений": client._site_link(profile.journal)}
     if airway:
         ident, _ = _airway(after + before, airway)
+        links = {"журнал изменений": _journal(client, profile.journal, to_cycle, ident)}
         result = client.compare_airway(ident, from_cycle, to_cycle, limit=100)
         if not result.total:
-            summary = f"Трасса {ident}: между циклами {from_cycle} и {to_cycle} изменений нет."
+            summary = (
+                f"Трасса {ident}, циклы {from_cycle} → {to_cycle}: изменений эшелонов, длин и "
+                "геометрии нет."
+            )
         else:
             kinds = defaultdict(int)
             for change in result.results:
@@ -146,22 +161,28 @@ def airway_changes(
             else None
         )
         data = [c.model_dump(mode="json") for c in result.results[:limit]]
-        return answer(summary, sources, day, context=context, data=data, more=more, links=links)
+        return answer(
+            summary + " " + SCOPE, sources, day, context=context, data=data, more=more, links=links
+        )
     old, new = _signature(before), _signature(after)
     changed = []
-    for ident in sorted(old.keys() | new.keys()):
-        a, b = old.get(ident, set()), new.get(ident, set())
+    for kind, ident in sorted(old.keys() | new.keys()):
+        a, b = old.get((kind, ident), set()), new.get((kind, ident), set())
         if a != b:
-            status = "новая" if not a else "удалена" if not b else "изменена"
-            changed.append({"airway": ident, "change": status, "segments_before": len(a),
-                            "segments_after": len(b)})  # fmt: skip
-    listed = ", ".join(f"{c['airway']} ({c['change']})" for c in changed[:limit])
+            status = "добавлена" if not a else "удалена" if not b else "изменена"
+            changed.append({"object": ident, "kind": KINDS[kind], "change": status,
+                            "records_before": len(a), "records_after": len(b)})  # fmt: skip
+    airways = [c for c in changed if c["kind"] == "трасса"]
+    listed = ", ".join(f"{c['object']} ({c['change']})" for c in changed[:limit])
     summary = (
-        f"АИП ENR 3, циклы {from_cycle} → {to_cycle}: изменённых трасс — {len(changed)}"
+        f"АИП ENR 3, циклы {from_cycle} → {to_cycle}: изменённых трасс — {len(airways)}, "
+        f"схем ожидания — {len(changed) - len(airways)}"
         + (f": {listed}." if changed else ".")
-        + " Подробности по трассе — airway_changes с указанием трассы."
+        + " "
+        + SCOPE
     )
     more = f"Показано {limit} из {len(changed)}; увеличьте limit." if len(changed) > limit else None
+    links = {"журнал изменений": _journal(client, profile.journal, to_cycle, None)}
     return answer(
         summary, sources, day, context=context, data=changed[:limit], more=more, links=links
     )

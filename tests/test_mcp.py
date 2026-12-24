@@ -26,7 +26,7 @@ def segment(lower, frm="IVADA", to="DINOM"):
         "type": "Feature",
         "geometry": {"type": "LineString", "coordinates": [[135.1, 48.5], [136.2, 48.8]]},
         "properties": {"kind": "airway", "ident": "A333", "section": "ENR3.1.1",
-                       "from": frm, "to": to, "lower": lower, "upper": "FL265"},
+                       "from": frm, "to": to, "lower": lower, "upper": "FL265", "distance_km": 90.4},
     }  # fmt: skip
 
 
@@ -48,7 +48,7 @@ EDITION_2612 = {"source": "Garmin", "source_id": "garmin", "cycle": "2612", "sta
                 "valid_from": "2026-11-26", "valid_to": "2026-12-24"}  # fmt: skip
 ROWS = {
     OLD: ("aip-enr3", "2612", [segment("FL095")]),
-    NEW: ("aip-enr3", "2613", [segment("FL105")]),
+    NEW: ("aip-enr3", "2613", [segment("FL105"), segment(None, "DINOM", "Chelyabinsk/")]),
     SNAP: ("ourairports", None, [
         airport("UUEE", "large_airport", 37.41, 55.97),
         airport("UUWW", "large_airport", 37.26, 55.59),
@@ -63,7 +63,7 @@ def handler(request):
         rel = [
             {"source": "aip-enr3", "cycle": "2612", "file": OLD, "count": 1,
              "effective_from": "2026-11-26", "effective_to": "2026-12-24"},
-            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 1,
+            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 2,
              "effective_from": "2026-12-24", "effective_to": "2027-01-21"},
             {"source": "ourairports", "cycle": None, "file": SNAP, "count": 3,
              "snapshot": "2026-12-23"},
@@ -179,8 +179,13 @@ def test_iata_code_wins_over_name_match(server):
 def test_cyrillic_airway_and_default_comparison(server):
     info, _ = call(server, "airway_info", {"airway": "А333"})
     assert info["summary"].startswith(
-        "Трасса A333, АИП ENR 3, цикл 2613: 1 участков: IVADA – DINOM"
+        "⚠ В выпуске AeroTab у 1 из 2 участков нет эшелона или длины (DINOM – Chelyabinsk/)"
     )
+    assert (
+        "Трасса A333, АИП ENR 3, цикл 2613: 2 участков: IVADA – DINOM – Chelyabinsk/"
+        in info["summary"]
+    )
+    assert "Имена точек обрезаны в выпуске AeroTab: Chelyabinsk/" in info["warnings"][1]
     assert info["sources"][0]["status"] == "действует"
     changes, _ = call(server, "airway_changes", {"airway": "А333"})
     assert not changes["summary"].startswith("⚠"), "the older cycle was chosen on purpose"
@@ -188,8 +193,8 @@ def test_cyrillic_airway_and_default_comparison(server):
         ("исходный цикл", "2612", "устарел"),
         ("новый цикл", "2613", "действует"),
     ]
-    assert "2612 → 2613: изменённых участков — 1 (изменено 1)" in changes["summary"]
-    assert changes["data"][0]["fields"]["lower"] == {"before": "FL095", "after": "FL105"}
+    assert "2612 → 2613: изменённых участков — 2 (добавлено 1, изменено 1)" in changes["summary"]
+    assert changes["data"][1]["fields"]["lower"] == {"before": "FL095", "after": "FL105"}
     assert "органов ОВД, частот и примечаний этот инструмент не видит" in changes["summary"]
     assert changes["links"]["журнал изменений"] == (
         "https://aerotab.ru/updates/?cycle=2613&q=A333#airac-results"
@@ -204,7 +209,7 @@ def test_cyrillic_airway_and_default_comparison(server):
             "kind": "трасса",
             "change": "изменена",
             "records_before": 1,
-            "records_after": 1,
+            "records_after": 2,
         }
     ]
 

@@ -32,4 +32,8 @@ M = [
      "test_point_lookup_and_refusals_say_what_to_do"),
     ("src/aerotab/mcp_server.py", "    readOnlyHint=True,", "    readOnlyHint=False,",
      "test_tool_contract_on_both_revisions"),
+    ("src/aerotab/navdata.py", 'for key in ("lower", "upper", "distance_km"))',
+     'for key in ("nothing",))', "test_cyrillic_airway_and_default_comparison"),
+    ("src/aerotab/navdata.py", 'if str(p).endswith("/")]', 'if False]',
+     "test_cyrillic_airway_and_default_comparison"),
 ]  # fmt: skip

@@ -57,9 +57,24 @@ def _airway(rows: list[dict[str, Any]], typed: str) -> tuple[str, list[dict[str,
 def airway_info(client: AeroTabClient, airway: str, cycle: str | None, limit: int) -> Answer:
     profile, release, day, rows = client.release_rows(AIP, cycle=cycle)
     ident, segments = _airway(rows, airway)
-    points = [segments[0]["from"], *(s.get("to") for s in segments)] if segments else []
+    points = [segments[0].get("from"), *(s.get("to") for s in segments)] if segments else []
     route = " – ".join(str(p) for p in points[:12]) + (" – …" if len(points) > 12 else "")
     summary = f"Трасса {ident}, АИП ENR 3, цикл {release.cycle}: {len(segments)} участков: {route}."
+    gaps = [
+        s for s in segments if any(s.get(key) is None for key in ("lower", "upper", "distance_km"))
+    ]
+    cut = [str(p) for p in points if str(p).endswith("/")]
+    warnings = []
+    if gaps:
+        names = ", ".join(f"{s.get('from')} – {s.get('to')}" for s in gaps[:5])
+        warnings.append(
+            f"В выпуске AeroTab у {len(gaps)} из {len(segments)} участков нет эшелона или длины "
+            f"({names}): это пропуск в данных, а не «без ограничений» — сверьте с АИП ENR 3."
+        )
+    if cut:
+        warnings.append(
+            f"Имена точек обрезаны в выпуске AeroTab: {', '.join(cut[:5])} — полное имя в АИП ENR 3."
+        )
     more = (
         f"Показано {limit} из {len(segments)} участков; увеличьте limit."
         if len(segments) > limit
@@ -69,6 +84,7 @@ def airway_info(client: AeroTabClient, airway: str, cycle: str | None, limit: in
         summary,
         [release_note(f"трасса {ident}", profile.name, release, day)],
         day,
+        warnings=warnings,
         data=segments[:limit],
         more=more,
         links={"журнал изменений": client._site_link(profile.journal)},

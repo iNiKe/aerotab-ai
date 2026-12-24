@@ -70,6 +70,10 @@ class Frequency(BaseModel):
     callsign: str | None = None
     kind: str | None = None
     frequency_mhz: float
+    reserve: bool | None = Field(
+        None, description="Reserve (secondary) frequency, often shared by every ATS unit."
+    )
+    remark: str | None = Field(None, description="Source remark: sector, runways, hours, O/R.")
 
 
 class SectionEdition(BaseModel):

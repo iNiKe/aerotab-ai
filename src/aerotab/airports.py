@@ -120,9 +120,9 @@ def airport_info(client: AeroTabClient, query: str) -> Answer:
         if card.elevation_ft is not None
         else ""
     )
-    summary = (
-        f"{card.name} ({codes}): ВПП — {runways}; частот: {len(card.communications)}{elevation}."
-    )
+    spare = sum(1 for f in card.communications if f.reserve)
+    reserve = f", из них резервных {spare}" if spare else ""
+    summary = f"{card.name} ({codes}): ВПП — {runways}; частот: {len(card.communications)}{reserve}{elevation}."
     warnings = []
     for twin in twins:
         label = twin.editions.get("airport", [None])[0]

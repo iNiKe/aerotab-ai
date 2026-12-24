@@ -255,6 +255,8 @@ class AeroTabClient:
                     callsign=f.get("callsign"),
                     kind=f.get("comm_type"),
                     frequency_mhz=f["freq"],
+                    reserve=f.get("reserve"),
+                    remark=f.get("remark") or None,
                 )
                 for f in card["communications"]
                 if f.get("freq") is not None and f["freq"] != ""

@@ -42,9 +42,16 @@ def _segments(rows: list[dict[str, Any]], ident: str) -> list[dict[str, Any]]:
 
 def _airway(rows: list[dict[str, Any]], typed: str) -> tuple[str, list[dict[str, Any]]]:
     idents = {r["properties"].get("ident") for r in rows if r["properties"].get("kind") == "airway"}
-    for ident in _spellings(typed):
-        if ident in idents:
-            return ident, _segments(rows, ident)
+    matches = [ident for ident in _spellings(typed) if ident in idents]
+    if len(matches) > 1:
+        raise AeroTabError(
+            "ambiguous_airway",
+            f"«{typed}» можно прочитать как {' или '.join(matches)}: обе трассы есть в АИП ENR 3. "
+            "Уточните обозначение латиницей.",
+            409,
+        )
+    if matches:
+        return matches[0], _segments(rows, matches[0])
     first = _spellings(typed)[0]
     named = sorted(i for i in idents if i)
     similar = [i for i in named if i.startswith(first)][:8] or get_close_matches(
@@ -87,7 +94,7 @@ def airway_info(client: AeroTabClient, airway: str, cycle: str | None, limit: in
         warnings=warnings,
         data=segments[:limit],
         more=more,
-        links={"журнал изменений": client._site_link(profile.journal)},
+        links={"журнал изменений": _journal(client, profile.journal, release.cycle, ident)},
     )
 
 
@@ -114,12 +121,22 @@ def _pair(client: AeroTabClient, from_cycle: str | None, to_cycle: str | None):
                 "release_not_found", f"Цикл {to_cycle} — самый ранний в AeroTab.", 404
             )
         from_cycle = cycles[index - 1]
+    if from_cycle not in cycles:
+        raise AeroTabError(
+            "release_not_found", f"Цикла {from_cycle} нет. Есть: {', '.join(cycles)}.", 404
+        )
+    if cycles.index(from_cycle) >= cycles.index(to_cycle):
+        raise AeroTabError(
+            "invalid_argument",
+            f"Сравнение идёт от раннего цикла к позднему: {from_cycle} должен быть раньше {to_cycle}.",
+            400,
+        )
     return from_cycle, to_cycle
 
 
 SCOPE = (
     "Сравнены эшелоны, длины, навигационная спецификация и геометрия; изменения органов ОВД, "
-    "частот и примечаний этот инструмент не видит — они в журнале изменений по ссылке."
+    "частот, путевых углов и примечаний этот инструмент не видит — они в журнале изменений по ссылке."
 )
 KINDS = {"airway": "трасса", "holding": "схема ожидания"}
 
@@ -249,7 +266,30 @@ def find_navdata(client: AeroTabClient, query: str, cycle: str | None, limit: in
         "АИП ENR 3 содержит трассы и зоны ожидания; аэродромы ищите через find_airports."
     )
     data = {"airways": sorted(airways), "points": found_points, "holdings": holdings[:limit]}
-    return answer(summary, [release_note("АИП ENR 3", profile.name, release, day)], day, data=data)
+    more = (
+        f"Показано не всё (точек {len(points)}, зон ожидания {len(holdings)}); "
+        "уточните запрос или увеличьте limit."
+        if len(points) > limit or len(holdings) > limit
+        else None
+    )
+    return answer(
+        summary, [release_note("АИП ENR 3", profile.name, release, day)], day, data=data, more=more
+    )
+
+
+def _card_lag(client: AeroTabClient, current: str) -> str | None:
+    """Aerodrome cards are built separately from the releases: report when they lag behind."""
+    try:
+        card = client.airport("UUEE")
+    except AeroTabError:
+        return "Не удалось проверить, по какому циклу сейчас карточки аэродромов."
+    cycles = sorted({e.cycle for items in card.editions.values() for e in items if e.cycle})
+    if cycles and current not in cycles:
+        return (
+            f"Карточки аэродромов (полосы, частоты) пока по циклу {', '.join(cycles)}, "
+            f"а не по действующему {current}; цикл каждой карточки — в ответе airport_info."
+        )
+    return None
 
 
 def airac_status(client: AeroTabClient) -> Answer:
@@ -281,5 +321,8 @@ def airac_status(client: AeroTabClient) -> Answer:
         if missing
         else []
     )
+    lagging = _card_lag(client, current)
+    if lagging:
+        warnings.append(lagging)
     return answer(summary, sources, day, warnings=warnings, data=rows,
                   links={"каталог": catalog.catalog_url})  # fmt: skip

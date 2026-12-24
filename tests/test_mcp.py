@@ -21,11 +21,11 @@ def src(name, versioning="airac", capabilities=("airway",)):
             "journal": "/updates/", "capabilities": list(capabilities)}  # fmt: skip
 
 
-def segment(lower, frm="IVADA", to="DINOM"):
+def segment(lower, frm="IVADA", to="DINOM", ident="A333"):
     return {
         "type": "Feature",
         "geometry": {"type": "LineString", "coordinates": [[135.1, 48.5], [136.2, 48.8]]},
-        "properties": {"kind": "airway", "ident": "A333", "section": "ENR3.1.1",
+        "properties": {"kind": "airway", "ident": ident, "section": "ENR3.1.1",
                        "from": frm, "to": to, "lower": lower, "upper": "FL265", "distance_km": 90.4},
     }  # fmt: skip
 
@@ -46,9 +46,10 @@ def airport(ident, typ, lon, lat):
 
 EDITION_2612 = {"source": "Garmin", "source_id": "garmin", "cycle": "2612", "status": "archived",
                 "valid_from": "2026-11-26", "valid_to": "2026-12-24"}  # fmt: skip
+TWINS = [segment("FL095", "ODEKA", "BIRBO", "B333"), segment("FL095", "ODEKA", "BIRBO", "W333")]
 ROWS = {
-    OLD: ("aip-enr3", "2612", [segment("FL095")]),
-    NEW: ("aip-enr3", "2613", [segment("FL105"), segment(None, "DINOM", "Chelyabinsk/")]),
+    OLD: ("aip-enr3", "2612", [segment("FL095"), *TWINS]),
+    NEW: ("aip-enr3", "2613", [segment("FL105"), segment(None, "DINOM", "Chelyabinsk/"), *TWINS]),
     SNAP: ("ourairports", None, [
         airport("UUEE", "large_airport", 37.41, 55.97),
         airport("UUWW", "large_airport", 37.26, 55.59),
@@ -61,9 +62,9 @@ def handler(request):
     params, path = request.url.params, request.url.path
     if path == "/online/navdata.php" and params["file"] == "manifest.json":
         rel = [
-            {"source": "aip-enr3", "cycle": "2612", "file": OLD, "count": 1,
+            {"source": "aip-enr3", "cycle": "2612", "file": OLD, "count": 3,
              "effective_from": "2026-11-26", "effective_to": "2026-12-24"},
-            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 2,
+            {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 4,
              "effective_from": "2026-12-24", "effective_to": "2027-01-21"},
             {"source": "ourairports", "cycle": None, "file": SNAP, "count": 3,
              "snapshot": "2026-12-23"},
@@ -97,7 +98,35 @@ def handler(request):
                  "type": "medium_airport", "url": "/airport/uuee",
                  "codes": {"ICAO": "UUEE", "IATA": "SVO"}},
             ]  # fmt: skip
+        if params["q"] == "Simferopol":
+            hits = [{"entity": "airport", "icao": "UKFF", "iata": "SIP", "name": "Simferopol International",
+                     "type": "large_airport", "url": "/airport/ukff",
+                     "codes": {"ICAO": "UKFF", "LOCAL": "URFF"}}]  # fmt: skip
+        if params["q"] == "SIP":
+            hits = [
+                {"entity": "airport", "icao": "UKFF", "iata": "SIP", "name": "Simferopol International",
+                 "type": "large_airport", "url": "/airport/ukff", "codes": {"ICAO": "UKFF"}},
+                {"entity": "airport", "icao": "URFF", "iata": "SIP", "name": "Симферополь",
+                 "type": "medium_airport", "url": "/airport/urff", "codes": {"ICAO": "URFF"}},
+            ]  # fmt: skip
         return httpx.Response(200, json={"results": hits})
+    if path == "/airport/map-card" and params["airport"] in ("UKFF", "URFF"):
+        aip = params["airport"] == "URFF"
+        edition = {
+            "source": "АИП ЦАИ" if aip else "OurAirports",
+            "cycle": "2613" if aip else None,
+            "valid_from": "2026-12-24" if aip else None,
+            "valid_to": "2027-01-21" if aip else None,
+        }
+        card = {
+            "properties": {"icao": params["airport"], "iata": "SIP", "lat": 45.05, "lon": 33.98,
+                           "AirportName": "Симферополь" if aip else "Simferopol International",
+                           "source_label": "Справочник AeroTab", "catalog_url": "/airport/x"},
+            "runways": [{"name": "01L / 19R", "length": 3702 if aip else None, "width": 60}],
+            "communications": [],
+            "editions": {"airport": [edition], "runways": [{"source": "Архив AeroTab (BRED)"}]},
+        }  # fmt: skip
+        return httpx.Response(200, json={"error": None, "return": card})
     if path == "/airport/map-card" and params["airport"] == "UUEE":
         card = {
             "properties": {"icao": "UUEE", "iata": "SVO", "AirportName": "Шереметьево",
@@ -174,6 +203,9 @@ def test_airport_by_russian_name_names_stale_cycle_first(server):
 def test_iata_code_wins_over_name_match(server):
     data, _ = call(server, "airport_info", {"airport": "SVO"}, mode="legacy")
     assert "(UUEE, SVO)" in data["summary"]
+    assert not any("нашлись и другие" in w for w in data["warnings"]), (
+        "an exact code lists no noise"
+    )
 
 
 def test_cyrillic_airway_and_default_comparison(server):
@@ -195,7 +227,10 @@ def test_cyrillic_airway_and_default_comparison(server):
     ]
     assert "2612 → 2613: изменённых участков — 2 (добавлено 1, изменено 1)" in changes["summary"]
     assert changes["data"][1]["fields"]["lower"] == {"before": "FL095", "after": "FL105"}
-    assert "органов ОВД, частот и примечаний этот инструмент не видит" in changes["summary"]
+    assert (
+        "органов ОВД, частот, путевых углов и примечаний этот инструмент не видит"
+        in changes["summary"]
+    )
     assert changes["links"]["журнал изменений"] == (
         "https://aerotab.ru/updates/?cycle=2613&q=A333#airac-results"
     )
@@ -243,8 +278,56 @@ def test_point_lookup_and_refusals_say_what_to_do(server):
 
 def test_airac_status_and_guide(server):
     status, _ = call(server, "airac_status", {})
-    assert status["summary"].startswith(
-        "Сейчас действует цикл AIRAC 2613: с 24.12.2026 по 20.01.2027"
+    first, second = status["summary"].split("\n")
+    assert first == (
+        "⚠ Карточки аэродромов (полосы, частоты) пока по циклу 2612, а не по действующему 2613; "
+        "цикл каждой карточки — в ответе airport_info."
     )
+    assert second.startswith("Сейчас действует цикл AIRAC 2613: с 24.12.2026 по 20.01.2027")
     text, _ = call(server, "guide", {"topic": "нет такой"})
     assert "Есть: начало, источники, airac, ограничения, примеры" in text
+
+
+def test_cyrillic_letter_with_two_readings_is_not_chosen_silently(server):
+    text, error = call(server, "airway_info", {"airway": "В333"})
+    assert error and "«В333» можно прочитать как B333 или W333" in text
+
+
+def test_twin_card_with_aip_data_wins_and_the_other_is_named(server):
+    data, _ = call(server, "airport_info", {"airport": "SIP"})
+    assert "Симферополь (URFF, SIP)" in data["summary"]
+    assert any("Simferopol International (UKFF, OurAirports)" in w for w in data["warnings"])
+    assert not any("нашлись и другие" in w for w in data["warnings"]), (
+        "an exact code lists no noise"
+    )
+
+
+def test_reversed_or_equal_cycles_are_refused(server):
+    for args in (
+        {"from_cycle": "2613", "to_cycle": "2612"},
+        {"from_cycle": "2612", "to_cycle": "2612"},
+    ):
+        text, error = call(server, "airway_changes", args)
+        assert error and "Сравнение идёт от раннего цикла к позднему" in text
+
+
+def test_http_accepts_browser_origin_and_rejects_foreign_host(server):
+    from starlette.testclient import TestClient
+
+    app = mcp_server.http_app("/mcp", ["aerotab.ru"])
+    body = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                       "clientInfo": {"name": "t", "version": "0"}}}  # fmt: skip
+    headers = {"Accept": "application/json, text/event-stream", "Origin": "https://claude.ai"}
+    with TestClient(app, base_url="https://aerotab.ru") as http:
+        assert http.post("/mcp", json=body, headers=headers).status_code == 200
+        foreign = http.post("/mcp", json=body, headers={**headers, "Host": "evil.example"})
+        assert foreign.status_code == 421
+
+
+def test_twin_found_by_local_code_and_undated_archive_named(server):
+    data, _ = call(server, "airport_info", {"airport": "Simferopol"})
+    assert "Симферополь (URFF, SIP)" in data["summary"]
+    assert data["summary"].startswith(
+        "⚠ Данные из архива без даты выпуска: полосы (Архив AeroTab (BRED))"
+    )

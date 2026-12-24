@@ -113,6 +113,13 @@ def stale_warnings(sources: list[SourceNote], day: date) -> list[str]:
         )
     if new:
         warnings.append(f"Данные будущего выпуска: {_editions(new, False)}.")
+    archive = [s for s in sources if s.status == "без даты" and "Архив" in s.source]
+    if archive:
+        parts = ", ".join(f"{s.part} ({s.source})" for s in archive)
+        warnings.append(
+            f"Данные из архива без даты выпуска: {parts} — актуальность не подтверждена, "
+            "сверьте с действующим АИП."
+        )
     return warnings
 
 
@@ -143,9 +150,11 @@ ERRORS = {
     "rate_limited": "AeroTab просит подождать: слишком много запросов. Повторите через минуту.",
     "upstream_unavailable": "Сайт aerotab.ru сейчас не ответил. Повторите позже.",
     "invalid_upstream_data": "AeroTab вернул данные, которые нельзя проверить: {message}",
-    "release_not_found": "Такого выпуска нет. Список циклов — инструмент airac_status.",
+    "release_not_found": "Такого выпуска нет в AeroTab. Опубликованные циклы — инструмент airac_status.",
     "restricted_source": "Эти данные AeroTab открывает только после входа на сайте.",
-    "ambiguous_airway": "У трассы повторяется участок с разными данными; сравнение не выполнено.",
+    "ambiguous_airway": "У трассы в выпуске повторяется участок с разными данными, поэтому сравнение "
+    "по участкам не выполнено. Покажите трассу в каждом цикле через airway_info или откройте "
+    "журнал изменений https://aerotab.ru/updates/.",
 }
 
 

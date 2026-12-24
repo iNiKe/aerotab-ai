@@ -214,6 +214,21 @@ def guide(
     return guide_text(topic)
 
 
+def http_app(path: str, hosts: list[str]):
+    """Stateless Streamable HTTP app that accepts only the listed Host headers."""
+    # Public read-only data with no cookies or keys: an Origin check protects nothing here and
+    # rejects browser-originated connectors, so only the Host header is validated.
+    security = TransportSecuritySettings(
+        validate_origin=False, allowed_hosts=[h.strip() for h in hosts if h.strip()]
+    )
+    return mcp.streamable_http_app(
+        streamable_http_path=path,
+        stateless_http=True,
+        json_response=True,
+        transport_security=security,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="AeroTab MCP server")
     parser.add_argument(
@@ -230,18 +245,12 @@ def main() -> None:
         import uvicorn
 
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-        hosts = os.environ.get("AEROTAB_MCP_ALLOWED_HOSTS", "aerotab.ru")
-        security = TransportSecuritySettings(
-            allowed_hosts=[h.strip() for h in hosts.split(",") if h.strip()]
-            + [f"127.0.0.1:{args.port}", f"localhost:{args.port}"],
-        )
-        app = mcp.streamable_http_app(
-            streamable_http_path=args.path,
-            stateless_http=True,
-            json_response=True,
-            transport_security=security,
-            host=args.host,
-        )
+        hosts = os.environ.get("AEROTAB_MCP_ALLOWED_HOSTS", "aerotab.ru").split(",")
+        app = http_app(args.path, [*hosts, f"127.0.0.1:{args.port}", f"localhost:{args.port}"])
         uvicorn.run(app, host=args.host, port=args.port, proxy_headers=True, log_level="warning")
     finally:
         client.close()
+
+
+if __name__ == "__main__":
+    main()

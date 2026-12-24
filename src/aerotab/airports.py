@@ -8,6 +8,7 @@ from .client import AeroTabClient, AeroTabError
 from .models import AirportCard, AirportHit
 
 CYRILLIC = re.compile(r"[а-яё]", re.IGNORECASE)
+ICAO4 = re.compile(r"[A-Z]{4}")
 TYPE_RANK = {
     "large_airport": 0,
     "medium_airport": 1,
@@ -53,12 +54,34 @@ def find(client: AeroTabClient, query: str, limit: int = 10) -> list[AirportHit]
     return sorted(hits, key=lambda hit: _rank(hit, text.upper()))[:limit]
 
 
-def _card(client: AeroTabClient, query: str) -> tuple[AirportCard, list[AirportHit]]:
+def _aip_backed(card: AirportCard) -> tuple[int, int]:
+    aip = any("АИП" in e.source for e in card.editions.get("airport", []))
+    return int(aip), sum(1 for r in card.runways if r.length_m)
+
+
+def _card(
+    client: AeroTabClient, query: str
+) -> tuple[AirportCard, list[AirportHit], list[AirportCard]]:
+    """Return the chosen card, other name matches, and cards sharing its IATA code."""
     hits = find(client, query) if len(query.strip()) >= 2 else []
     if hits:
-        return client.airport(hits[0].icao), hits[1:5]
+        top = hits[0]
+        twins = {h.icao for h in hits[1:4] if top.iata and h.iata == top.iata}
+        twins |= {v for k, v in top.codes.items() if k == "LOCAL" and ICAO4.fullmatch(v)}
+        twins.discard(top.icao)
+        cards = [client.airport(top.icao)]
+        for code in sorted(twins):
+            try:
+                cards.append(client.airport(code))
+            except AeroTabError:
+                continue
+        cards.sort(key=_aip_backed, reverse=True)
+        exact = _rank(top, query.strip().upper())[0] < 3
+        named = {c.icao for c in cards}
+        others = [] if exact else [h for h in hits[1:5] if h.icao not in named]
+        return cards[0], others, cards[1:]
     try:
-        return client.airport(query), []
+        return client.airport(query), [], []
     except AeroTabError as exc:
         if exc.code in ("not_found", "invalid_argument", "invalid_upstream_data"):
             raise AeroTabError(
@@ -75,7 +98,7 @@ def _runway(r) -> str:
 
 
 def airport_info(client: AeroTabClient, query: str) -> Answer:
-    card, others = _card(client, query)
+    card, others, twins = _card(client, query)
     day = today()
     sources: list[SourceNote] = [
         note(
@@ -101,6 +124,13 @@ def airport_info(client: AeroTabClient, query: str) -> Answer:
         f"{card.name} ({codes}): ВПП — {runways}; частот: {len(card.communications)}{elevation}."
     )
     warnings = []
+    for twin in twins:
+        label = twin.editions.get("airport", [None])[0]
+        source = f", {label.source}" if label else ""
+        warnings.append(
+            f"У этого аэропорта есть вторая карточка с тем же кодом ИАТА {card.iata}: "
+            f'{twin.name} ({twin.icao}{source}). Показана {card.icao}; другую — airport_info("{twin.icao}").'
+        )
     if others:
         alternatives = ", ".join(f"{h.name} ({h.icao})" for h in others)
         warnings.append(f"По запросу нашлись и другие аэродромы: {alternatives}.")
@@ -146,7 +176,12 @@ def find_airports(client: AeroTabClient, query: str, limit: int) -> Answer:
         }
         for h in hits
     ]
-    return answer(f"Найдено {len(hits)}: {listed}.", sources, day, data=rows)
+    more = (
+        "Возможно, найдено не всё: увеличьте limit или уточните запрос."
+        if len(hits) == limit
+        else None
+    )
+    return answer(f"Найдено {len(hits)}: {listed}.", sources, day, data=rows, more=more)
 
 
 def _km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -171,7 +206,7 @@ def airports_near(
             raise AeroTabError(
                 "invalid_argument", "Укажите аэродром, город или координаты (lat, lon).", 400
             )
-        card, _ = _card(client, place)
+        card, _, _ = _card(client, place)
         lat, lon, centre = card.lat, card.lon, f"{card.name} ({card.icao})"
     else:
         centre = f"{lat:.4f}, {lon:.4f}"

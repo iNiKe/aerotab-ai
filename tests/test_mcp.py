@@ -45,6 +45,8 @@ def airport(ident, typ, lon, lat):
     }
 
 
+EDITION_2613 = {"source": "Garmin", "source_id": "garmin", "cycle": "2613", "status": "current",
+                "valid_from": "2026-12-24", "valid_to": "2027-01-21"}  # fmt: skip
 EDITION_2612 = {"source": "Garmin", "source_id": "garmin", "cycle": "2612", "status": "archived",
                 "valid_from": "2026-11-26", "valid_to": "2026-12-24"}  # fmt: skip
 POINT_AIRWAYS = [segment("FL095", "IVADA", f"PNT{n}", f"Z{n}") for n in range(7)]
@@ -130,6 +132,27 @@ def handler(request):
             "runways": [{"name": "01L / 19R", "length": 3702 if aip else None, "width": 60}],
             "communications": [],
             "editions": {"airport": [edition], "runways": [{"source": "Архив AeroTab (BRED)"}]},
+        }  # fmt: skip
+        return httpx.Response(200, json={"error": None, "return": card})
+    if path == "/airport/map-card" and params["airport"] in ("UMMM", "UKOO", "UKCW"):
+        bred = {
+            "source": "Архив AeroTab (BRED)",
+            "source_id": "aerotab_bred",
+            "cycle": "1412",
+            "status": "archived",
+            "valid_from": "2014-11-13",
+            "valid_to": "2014-12-11",
+        }
+        card = {
+            "properties": {"icao": "UMMM", "AirportName": "Minsk 1 Airport", "lat": 53.86,
+                           "lon": 27.54, "source_label": "Справочник AeroTab",
+                           "catalog_url": "/airport/ummm"},
+            "runways": [{"name": "12", "length": 2000, "width": 60},
+                        {"name": "30", "length": 2000, "width": 60}],
+            "communications": [{"comm_type": "TWR", "callsign": "MINSK", "freq": "118.100"}],
+            "editions": {"airport": [{"source": "OurAirports"}],
+                         "runways": [EDITION_2613 if params["airport"] == "UKCW" else bred],
+                         "communications": [EDITION_2613 if params["airport"] == "UKOO" else bred]},
         }  # fmt: skip
         return httpx.Response(200, json={"error": None, "return": card})
     if path == "/airport/map-card" and params["airport"] == "UUEE":
@@ -348,6 +371,28 @@ def test_twin_found_by_local_code_and_undated_archive_named(server):
     assert "Симферополь (URFF, SIP)" in data["summary"]
     assert data["summary"].startswith(
         "⚠ Данные из архива без даты выпуска: полосы (Архив AeroTab (BRED))"
+    )
+
+
+def test_archive_2014_runways_and_frequencies_are_not_shown_as_current(server):
+    data, _ = call(server, "airport_info", {"airport": "UMMM"})
+    assert data["summary"].endswith(
+        "Minsk 1 Airport (UMMM): ВПП и частоты — только архив AeroTab 2014, "
+        "не для навигации (в data.archive_2014)."
+    )
+    assert "runways" not in data["data"] and "communications" not in data["data"]
+    archive = data["data"]["archive_2014"]
+    assert [r["name"] for r in archive["runways"]] == ["12", "30"]
+    assert archive["communications"][0]["frequency_mhz"] == 118.1
+    mixed, _ = call(server, "airport_info", {"airport": "UKOO"})
+    assert mixed["summary"].endswith(
+        "ВПП — только архив AeroTab 2014, не для навигации (в data.archive_2014); частот: 1."
+    )
+    assert mixed["data"]["communications"] and "runways" in mixed["data"]["archive_2014"]
+    radio, _ = call(server, "airport_info", {"airport": "UKCW"})
+    assert radio["summary"].endswith(
+        "ВПП — 12 2000×60 м; 30 2000×60 м; частоты — только архив AeroTab 2014, "
+        "не для навигации (в data.archive_2014)."
     )
 
 

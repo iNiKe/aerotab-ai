@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aerotab-data"
-version = "0.2.2"
+version = "0.2.3"
 description = "AeroTab aeronautical data SDK, REST API and MCP tools"
 readme = "README.md"
 requires-python = ">=3.11"

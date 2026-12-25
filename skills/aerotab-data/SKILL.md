@@ -29,9 +29,9 @@ For AIP airway changes, use two explicit cycles. Show the segment endpoints and 
 If MCP is unavailable, use the installed `aerotab` command or run it directly from the public repository:
 
 ```bash
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.2 aerotab airport UUEE
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.2 aerotab features "A333 IVADA" --source aip-enr3 --cycle 2612
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.2 aerotab compare-airway A333 2612 2613
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3 aerotab airport UUEE
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3 aerotab features "A333 IVADA" --source aip-enr3 --cycle 2612
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3 aerotab compare-airway A333 2612 2613
 ```
 
 For source schemas, installation and more examples, see the [AeroTab AI repository](https://github.com/iNiKe/aerotab-ai).

@@ -8,6 +8,7 @@ from mcp.client import Client
 
 from aerotab import airports, mcp_server, navdata
 from aerotab.airac import cycle_id, cycle_period
+from aerotab.answers import plural
 from aerotab.client import AeroTabClient
 
 DAY = date(2026, 12, 24)
@@ -250,7 +251,7 @@ def test_cyrillic_airway_and_default_comparison(server):
         "⚠ В выпуске AeroTab у 1 из 2 участков нет эшелона или длины (DINOM – Chelyabinsk/)"
     )
     assert (
-        "Трасса A333, АИП ENR 3, цикл 2613: 2 участков: IVADA – DINOM – Chelyabinsk/"
+        "Трасса A333, АИП ENR 3, цикл 2613: 2 участка: IVADA – DINOM – Chelyabinsk/"
         in info["summary"]
     )
     assert "Имена точек обрезаны в выпуске AeroTab: Chelyabinsk/" in info["warnings"][1]
@@ -396,8 +397,16 @@ def test_archive_2014_runways_and_frequencies_are_not_shown_as_current(server):
     )
 
 
+def test_russian_count_forms():
+    forms = ("участок", "участка", "участков")
+    assert [plural(n, *forms) for n in (1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 111, 112)] == [
+        "участок", "участка", "участка", "участков", "участков", "участков", "участков",
+        "участок", "участка", "участков", "участков", "участков",
+    ]  # fmt: skip
+
+
 def test_point_summary_lists_every_airway_and_counts_hidden_points(server):
     data, _ = call(server, "find_navdata", {"query": "IVADA"})
     assert "IVADA (трассы A333, Z0, Z1, Z2, Z3, Z4, Z5, Z6)" in data["summary"]
     more, _ = call(server, "find_navdata", {"query": "PNT"})
-    assert "и ещё 2 точек — в data" in more["summary"]
+    assert "и ещё 2 точки — в data" in more["summary"]

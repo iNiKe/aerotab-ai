@@ -139,7 +139,11 @@ def handler(request):
                            "source_label": "Справочник AeroTab", "catalog_url": "/airport/uuee",
                            "AIRAC": "2612"},
             "runways": [{"name": "06C / 24C", "length": 3552, "width": 60}],
-            "communications": [{"comm_type": "APP", "callsign": "MOSCOW", "freq": "118.550"}],
+            "communications": [
+                {"comm_type": "APP", "callsign": "MOSCOW", "freq": "118.550"},
+                {"comm_type": "TWR", "callsign": "SHEREMETYEVO", "freq": "129.000",
+                 "reserve": True, "remark": "SECONDARY"},
+            ],
             "editions": {"runways": [EDITION_2612], "communications": [EDITION_2612]},
         }  # fmt: skip
         return httpx.Response(200, json={"error": None, "return": card})
@@ -202,6 +206,10 @@ def test_airport_by_russian_name_names_stale_cycle_first(server):
     assert "UH61" in data["warnings"][1]
     assert "не для принятия решений о текущем полёте" in data["notice"]
     assert data["data"]["elevation_m"] == 192
+    assert "частот: 2, из них резервных 1" in second
+    reserve = data["data"]["communications"][1]
+    assert (reserve["reserve"], reserve["remark"]) == (True, "SECONDARY")
+    assert data["data"]["communications"][0]["reserve"] is None, "absent field stays unknown"
     assert data["links"]["карточка"] == "https://aerotab.ru/airport/uuee"
 
 

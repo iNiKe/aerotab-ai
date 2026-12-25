@@ -60,4 +60,8 @@ M = [
      "test_airac_status_and_guide"),
     ("src/aerotab/navdata.py", "    if published:\n", "    if False:\n",
      "test_airac_status_and_guide"),
+    ("src/aerotab/airports.py", "spare = sum(1 for f in card.communications if f.reserve)",
+     "spare = 0", "test_airport_by_russian_name_names_stale_cycle_first"),
+    ("src/aerotab/client.py", "reserve=f.get(\"reserve\"),", "reserve=None,",
+     "test_airport_by_russian_name_names_stale_cycle_first"),
 ]  # fmt: skip

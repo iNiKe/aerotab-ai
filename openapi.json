@@ -1170,6 +1170,30 @@
           "frequency_mhz": {
             "type": "number",
             "title": "Frequency Mhz"
+          },
+          "reserve": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve",
+            "description": "Reserve (secondary) frequency, often shared by every ATS unit."
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark",
+            "description": "Source remark: sector, runways, hours, O/R."
           }
         },
         "type": "object",

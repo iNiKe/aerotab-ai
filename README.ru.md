@@ -19,15 +19,15 @@ REST-шлюз и MCP-сервер запускаются в вашем окру�
 Установите Python 3.11+ и [uv](https://docs.astral.sh/uv/). Для публичных источников ключ AeroTab не требуется.
 
 ```bash
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3 aerotab catalog
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3 aerotab airport UUEE
-uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3 aerotab compare-airway A333 2612 2613
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.4 aerotab catalog
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.4 aerotab airport UUEE
+uvx --from git+https://github.com/iNiKe/aerotab-ai.git@v0.2.4 aerotab compare-airway A333 2612 2613
 ```
 
 ### Python SDK
 
 ```bash
-uv pip install "aerotab-data @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3"
+uv pip install "aerotab-data @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.4"
 ```
 
 ```python
@@ -44,7 +44,7 @@ with AeroTabClient() as client:
 ### REST API
 
 ```bash
-uvx --from 'aerotab-data[api] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3' aerotab-api
+uvx --from 'aerotab-data[api] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.4' aerotab-api
 curl -fsS 'http://127.0.0.1:8765/v1/airways/A333/changes?from_cycle=2612&to_cycle=2613'
 ```
 
@@ -70,7 +70,7 @@ MCP-сервер отвечает на вопросы пилота и диспе
 Клиент MCP запускает `aerotab-mcp` через stdio; по сети — `aerotab-mcp --http --port 8790` (Streamable HTTP, ревизии протокола 2025-11-25 и 2026-07-28; за прокси укажите имя хоста в `AEROTAB_MCP_ALLOWED_HOSTS`). Команда для Codex:
 
 ```bash
-codex mcp add aerotab -- uvx --from 'aerotab-data[mcp] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.3' aerotab-mcp
+codex mcp add aerotab -- uvx --from 'aerotab-data[mcp] @ git+https://github.com/iNiKe/aerotab-ai.git@v0.2.4' aerotab-mcp
 ```
 
 [Skill AeroTab Data](skills/aerotab-data/SKILL.md) помогает агенту выбрать источник и цикл, сохранить ссылки и корректно объяснить изменения. Пример запроса: «Сравни трассу A333 в AIRAC 2612 и 2613. Покажи, какая нижняя граница была и стала на участке через IVADA».

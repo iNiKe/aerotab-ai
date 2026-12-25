@@ -56,4 +56,8 @@ M = [
      "test_point_summary_lists_every_airway_and_counts_hidden_points"),
     ("src/aerotab/navdata.py", 'if len(points) > 5 else ""', 'if False else ""',
      "test_point_summary_lists_every_airway_and_counts_hidden_points"),
+    ("src/aerotab/navdata.py", "(active or [latest])[0], day))", "latest, day))",
+     "test_airac_status_and_guide"),
+    ("src/aerotab/navdata.py", "    if published:\n", "    if False:\n",
+     "test_airac_status_and_guide"),
 ]  # fmt: skip

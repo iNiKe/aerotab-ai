@@ -85,6 +85,15 @@ def release_note(part: str, source_name: str, release: Release, day: date) -> So
     )
 
 
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """Russian noun form for a count: 1 участок, 2 участка, 5 участков."""
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
 def ru_date(day: date) -> str:
     return day.strftime("%d.%m.%Y")
 

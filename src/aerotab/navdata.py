@@ -6,7 +6,7 @@ from itertools import product
 from typing import Any
 
 from .airac import cycle_id, cycle_period
-from .answers import Answer, answer, release_note, ru_date, today
+from .answers import Answer, answer, plural, release_note, ru_date, today
 from .client import AeroTabClient, AeroTabError
 from .models import Release
 
@@ -66,7 +66,7 @@ def airway_info(client: AeroTabClient, airway: str, cycle: str | None, limit: in
     ident, segments = _airway(rows, airway)
     points = [segments[0].get("from"), *(s.get("to") for s in segments)] if segments else []
     route = " – ".join(str(p) for p in points[:12]) + (" – …" if len(points) > 12 else "")
-    summary = f"Трасса {ident}, АИП ENR 3, цикл {release.cycle}: {len(segments)} участков: {route}."
+    summary = f"Трасса {ident}, АИП ENR 3, цикл {release.cycle}: {len(segments)} {plural(len(segments), 'участок', 'участка', 'участков')}: {route}."
     gaps = [
         s for s in segments if any(s.get(key) is None for key in ("lower", "upper", "distance_km"))
     ]
@@ -256,7 +256,11 @@ def find_navdata(client: AeroTabClient, query: str, cycle: str | None, limit: in
             + "; ".join(
                 f"{p['point']} (трассы {', '.join(p['airways'])})" for p in found_points[:5]
             )
-            + (f" и ещё {len(points) - 5} точек — в data" if len(points) > 5 else "")
+            + (
+                f" и ещё {len(points) - 5} {plural(len(points) - 5, 'точка', 'точки', 'точек')} — в data"
+                if len(points) > 5
+                else ""
+            )
         )
     if holdings:
         parts.append(f"зоны ожидания: {len(holdings)}")

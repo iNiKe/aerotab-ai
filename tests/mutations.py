@@ -64,4 +64,10 @@ M = [
      "spare = 0", "test_airport_by_russian_name_names_stale_cycle_first"),
     ("src/aerotab/client.py", "reserve=f.get(\"reserve\"),", "reserve=None,",
      "test_airport_by_russian_name_names_stale_cycle_first"),
+    ("src/aerotab/airports.py", "if any(e.source_id == ARCHIVE", "if any(False",
+     "test_archive_2014_runways_and_frequencies_are_not_shown_as_current"),
+    ("src/aerotab/airports.py", 'if "communications" in archived', "if False",
+     "test_archive_2014_runways_and_frequencies_are_not_shown_as_current"),
+    ("src/aerotab/airports.py", "**{section: data.pop(section)", "**{section: data.get(section)",
+     "test_archive_2014_runways_and_frequencies_are_not_shown_as_current"),
 ]  # fmt: skip

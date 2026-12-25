@@ -16,6 +16,8 @@ TYPE_RANK = {
     "seaplane_base": 3,
     "heliport": 4,
 }
+ARCHIVE = "aerotab_bred"
+ARCHIVE_ONLY = "только архив AeroTab 2014, не для навигации (в data.archive_2014)"
 SECTIONS = {
     "airport": "аэродром",
     "runways": "полосы",
@@ -114,7 +116,16 @@ def airport_info(client: AeroTabClient, query: str) -> Answer:
         for edition in editions[:1]
     ]
     codes = ", ".join(filter(None, [card.icao, card.iata]))
-    runways = "; ".join(_runway(r) for r in card.runways) or "нет данных"
+    archived = {
+        section
+        for section in ("runways", "communications")
+        if any(e.source_id == ARCHIVE for e in card.editions.get(section, [])[:1])
+    }
+    runways = (
+        ARCHIVE_ONLY
+        if "runways" in archived
+        else "; ".join(_runway(r) for r in card.runways) or "нет данных"
+    )
     elevation = (
         f"; превышение {card.elevation_ft} фт ({card.elevation_ft * 0.3048:.0f} м)"
         if card.elevation_ft is not None
@@ -122,7 +133,17 @@ def airport_info(client: AeroTabClient, query: str) -> Answer:
     )
     spare = sum(1 for f in card.communications if f.reserve)
     reserve = f", из них резервных {spare}" if spare else ""
-    summary = f"{card.name} ({codes}): ВПП — {runways}; частот: {len(card.communications)}{reserve}{elevation}."
+    frequencies = (
+        f"частоты — {ARCHIVE_ONLY}"
+        if "communications" in archived
+        else f"частот: {len(card.communications)}{reserve}"
+    )
+    body = (
+        f"ВПП и частоты — {ARCHIVE_ONLY}"
+        if archived == {"runways", "communications"}
+        else f"ВПП — {runways}; {frequencies}"
+    )
+    summary = f"{card.name} ({codes}): {body}{elevation}."
     warnings = []
     for twin in twins:
         label = twin.editions.get("airport", [None])[0]
@@ -139,6 +160,11 @@ def airport_info(client: AeroTabClient, query: str) -> Answer:
     )
     if card.elevation_ft is not None:
         data["elevation_m"] = round(card.elevation_ft * 0.3048)
+    if archived:
+        data["archive_2014"] = {
+            "note": "Архив AeroTab 2014 (BRED, AIRAC 1412) — не для навигации.",
+            **{section: data.pop(section) for section in sorted(archived)},
+        }
     return answer(
         summary,
         sources,

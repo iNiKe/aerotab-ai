@@ -298,13 +298,19 @@ def airac_status(client: AeroTabClient) -> Answer:
     start, end = cycle_period(day)
     current = cycle_id(day)
     catalog = client.catalog()
-    rows, sources = [], []
+    rows, sources, published = [], [], []
     for source_id, profile in catalog.sources.items():
         releases = [r for r in catalog.releases if r.source == source_id]
         if not releases:
             continue
         latest = max(releases, key=lambda r: r.effective_from or r.snapshot or day)
-        sources.append(release_note(source_id, profile.name, latest, day))
+        active = [r for r in releases if r.effective_from and r.effective_to
+                  and r.effective_from <= day < r.effective_to]  # fmt: skip
+        sources.append(release_note(source_id, profile.name, (active or [latest])[0], day))
+        if active and latest.effective_from and latest.effective_from > day:
+            published.append(
+                f"{profile.name} — цикл {latest.cycle}, с {ru_date(latest.effective_from)}"
+            )
         rows.append({
             "source": source_id, "name": profile.name, "coverage": profile.coverage,
             "access": "открыто" if profile.access == "public" else "после входа на сайте",
@@ -317,6 +323,8 @@ def airac_status(client: AeroTabClient) -> Answer:
         f"Сейчас действует цикл AIRAC {current}: с {ru_date(start)} по "
         f"{ru_date(end.fromordinal(end.toordinal() - 1))}, следующий — с {ru_date(end)}."
     )
+    if published:
+        summary += f" Следующий цикл уже опубликован: {'; '.join(published)}."
     warnings = (
         [f"В AeroTab нет действующего цикла {current} для: {', '.join(missing)}."]
         if missing

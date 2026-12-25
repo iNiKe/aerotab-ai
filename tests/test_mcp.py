@@ -13,6 +13,7 @@ from aerotab.client import AeroTabClient
 DAY = date(2026, 12, 24)
 OLD = "aip-enr3-2612-" + "a" * 24 + ".json"
 NEW = "aip-enr3-2613-" + "b" * 24 + ".json"
+NEXT = "aip-enr3-2701-" + "c" * 24 + ".json"
 SNAP = "ourairports-" + "d" * 24 + ".json"
 
 
@@ -68,6 +69,8 @@ def handler(request):
              "effective_from": "2026-11-26", "effective_to": "2026-12-24"},
             {"source": "aip-enr3", "cycle": "2613", "file": NEW, "count": 11,
              "effective_from": "2026-12-24", "effective_to": "2027-01-21"},
+            {"source": "aip-enr3", "cycle": "2701", "file": NEXT, "count": 11,
+             "effective_from": "2027-01-21", "effective_to": "2027-02-18"},
             {"source": "ourairports", "cycle": None, "file": SNAP, "count": 3,
              "snapshot": "2026-12-23"},
         ]  # fmt: skip
@@ -286,6 +289,11 @@ def test_airac_status_and_guide(server):
         "цикл каждой карточки — в ответе airport_info."
     )
     assert second.startswith("Сейчас действует цикл AIRAC 2613: с 24.12.2026 по 20.01.2027")
+    assert second.endswith(
+        "Следующий цикл уже опубликован: АИП России · ЦАИ — цикл 2701, с 21.01.2027."
+    )
+    aip = next(s for s in status["sources"] if s["part"] == "aip-enr3")
+    assert (aip["cycle"], aip["status"]) == ("2613", "действует")
     text, _ = call(server, "guide", {"topic": "нет такой"})
     assert "Есть: начало, источники, airac, ограничения, примеры" in text
 
